@@ -9,63 +9,63 @@ namespace Ncfe.CodeTest
 {
     public class LearnerService
     {
+        private readonly IArchivedDataService archivedDataService;
+        private readonly IFailoverService failoverService;
+
+        public LearnerService() : this(new ArchivedDataService(), new FailoverService())
+        {
+        }
+
+        public LearnerService(IArchivedDataService archivedDataService, IFailoverService failoverService)
+        {
+            this.archivedDataService = archivedDataService ?? throw new ArgumentNullException(nameof(archivedDataService));
+            this.failoverService = failoverService ?? throw new ArgumentNullException(nameof(failoverService));
+        }
+
         public Learner GetLearner(int learnerId, bool isLearnerArchived)
         {
-            Learner archivedLearner = null;
+            Learner leaner = null;
+            bool triedArchivedService = false;
 
             if (isLearnerArchived)
             {
-                var archivedDataService = new ArchivedDataService();
-                archivedLearner = archivedDataService.GetArchivedLearner(learnerId);
-
-                return archivedLearner;
+                leaner = archivedDataService.GetArchivedLearner(learnerId);
+                triedArchivedService = true;
             }
-            else
+
+            if (leaner == null)
             {
-
-                var failoverRespository = new FailoverRepository();
-                var failoverEntries = failoverRespository.GetFailOverEntries();
-
-
-                var failedRequests = 0;
-
-                foreach (var failoverEntry in failoverEntries)
-                {
-                    if (failoverEntry.DateTime > DateTime.Now.AddMinutes(-10))
-                    {
-                        failedRequests++;
-                    }
-                }
-
                 LearnerResponse learnerResponse = null;
-                Learner learner = null;
-
-                if (failedRequests > 100 && (ConfigurationManager.AppSettings["IsFailoverModeEnabled"] == "true" || ConfigurationManager.AppSettings["IsFailoverModeEnabled"] == "True"))
+                if (failoverService.ShouldUseFailoverDataAccess())
                 {
-                    learnerResponse = FailoverLearnerDataAccess.GetLearnerById(learnerId);
+                    learnerResponse = failoverService.GetLearnerById(learnerId);
                 }
                 else
                 {
                     var dataAccess = new LearnerDataAccess();
                     learnerResponse = dataAccess.LoadLearner(learnerId);
-
-
                 }
 
-                if (learnerResponse.IsArchived)
+                if (learnerResponse.IsArchived && !triedArchivedService)
                 {
-                    var archivedDataService = new ArchivedDataService();
-                    learner = archivedDataService.GetArchivedLearner(learnerId);
+                    leaner = archivedDataService.GetArchivedLearner(learnerId);
                 }
                 else
                 {
-                    learner = learnerResponse.Learner;
+                    leaner = learnerResponse.Learner;
                 }
 
+                if (leaner == null)
+                {
+                    this.failoverService.LogFailedRequest();
+                }
 
-                return learner;
             }
-        }
 
+            // Return the learner object (which may be null if not found) 
+            // this could instead be a thrown expception, depending on how this class library is intended to be used.
+            return leaner;
+
+        }
     }
 }

@@ -46,6 +46,9 @@
     <Compile Include="FailoverEntry.cs" />
     <Compile Include="FailoverLearnerDataAccess.cs" />
     <Compile Include="FailoverRepository.cs" />
+    <Compile Include="FailoverService.cs" />
+    <Compile Include="IArchivedDataService.cs" />
+    <Compile Include="IFailoverService.cs" />
     <Compile Include="Learner.cs" />
     <Compile Include="LearnerDataAccess.cs" />
     <Compile Include="LearnerResponse.cs" />
